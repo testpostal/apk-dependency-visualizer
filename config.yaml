@@ -4,4 +4,4 @@ repo_mode: false
 package_version: 0.4-r0
 output_image_path: graph.png
 ascii_tree_output: false
-
+load_order_mode: true

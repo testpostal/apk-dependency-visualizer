@@ -23,7 +23,8 @@ public class Main {
             "repo_mode",
             "package_version",
             "output_image_path",
-            "ascii_tree_output"
+            "ascii_tree_output",
+            "load_order_mode"
     );
 
     public static void main(String[] args) {
@@ -93,6 +94,7 @@ public class Main {
         return value;
     }
 
+
     private static void validateConfig(Map<String, String> config) {
         for (String key : REQUIRED_KEYS) {
             String value = config.get(key);
@@ -100,16 +102,22 @@ public class Main {
                 exitWithError("Отсутствует или пуст обязательный параметр '" + key + "'.");
             }
         }
+
         validateNoSpaces(config.get("package_name"), "package_name");
         validateNoSpaces(config.get("package_version"), "package_version");
+
         validateBoolean(config.get("repo_mode"), "repo_mode");
         validateBoolean(config.get("ascii_tree_output"), "ascii_tree_output");
+        validateBoolean(config.get("load_order_mode"), "load_order_mode");
+
         validateRepository(
                 config.get("repository_url"),
                 Boolean.parseBoolean(config.get("repo_mode"))
         );
+
         validateOutputImage(config.get("output_image_path"));
     }
+
 
     private static void validateNoSpaces(String value, String paramName) {
         if (value.contains(" ") || value.contains("\t")) {
@@ -147,17 +155,42 @@ public class Main {
         }
     }
 
+
     private static void runStageThree(Map<String, String> config) {
         String packageName = config.get("package_name");
+
         try {
             DependencyProvider provider = createProvider(config);
+
             DependencyGraphBuilder builder = new DependencyGraphBuilder();
             builder.build(packageName, provider);
+
             printGraph(packageName, builder);
+
+            if (Boolean.parseBoolean(config.get("load_order_mode"))) {
+                LoadOrderBuilder orderBuilder = new LoadOrderBuilder();
+
+                try {
+                    List<String> loadOrder = orderBuilder.buildOrder(
+                            builder.getAdjacencyList()
+                    );
+
+                    System.out.println("\nПорядок загрузки пакетов:");
+
+                    for (String packageNameInOrder : loadOrder) {
+                        System.out.println(packageNameInOrder);
+                    }
+
+                } catch (IllegalStateException e) {
+                    System.out.println("\n" + e.getMessage());
+                }
+            }
+
         } catch (IOException e) {
-            exitWithError("Ошибка при построении графа зависимостей: " + e.getMessage());
+            exitWithError("Ошибка при построении графа: " + e.getMessage());
         }
     }
+
 
     private static DependencyProvider createProvider(
             Map<String, String> config) throws IOException {
